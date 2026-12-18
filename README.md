@@ -23,7 +23,8 @@ L'objectif est de démocratiser le débat sur la taxe carbone en rendant accessi
 ### 🔧 Paramètres configurables
 
 1. **Prix de la taxe carbone** (45-300 €/tCO2eq)
-   - Définit le montant de la taxe carbone appliquée
+   - Définit le montant de la taxe carbone appliquée, hors TVA
+   - La TVA de 20 % s'ajoute dans le calcul (voir [TVA](#tva))
 
 2. **Part de redistribution directe** (0-100%)
    - 0% = Tout va vers des subventions ciblées
@@ -62,7 +63,7 @@ L'objectif est de démocratiser le débat sur la taxe carbone en rendant accessi
 **Source** : [Pottier et al. (2020)](https://faere.fr/pub/WorkingPapers/Pottier_Combet_Cayla_Lauretis_Nadaud_FAERE_WP2020.15.pdf) 
 **Données** : `data/empreinte_carbone_pottier.csv`
 
-> **Note sur le périmètre** : Le modèle se base sur les émissions **directes** des ménages (chauffage et carburant). Les revenus affichés correspondent à la part de la taxe carbone collectée directement auprès des particuliers (environ 5,3 Mds € pour le scope transport+logement à 45€/t), et n'incluent pas les recettes collectées auprès des entreprises ou du secteur tertiaire.
+> **Note sur le périmètre** : Le modèle se base sur les émissions **directes** des ménages (chauffage et carburant). Les revenus affichés correspondent à la part de la taxe carbone collectée directement auprès des particuliers (environ 6,4 Mds € TVA comprise pour le scope transport+logement à 45€/t, dont 5,3 Mds € hors TVA), et n'incluent pas les recettes collectées auprès des entreprises ou du secteur tertiaire.
 
 
 #### 2. Répartition territoriale
@@ -74,17 +75,31 @@ Observations clés :
 - Calibration : Le bonus 100% compense exactement la surprime de +50% de taxe moyenne en milieu rural.
 - Répartition population : Variable par décile (plus rurale en D1, plus urbaine en D10).
 
+### TVA
+
+Le prix choisi avec le curseur est **hors TVA**. Le simulateur ajoute une TVA de **20 %** des deux côtés du calcul :
+- **Coût payé par les ménages** : la TVA s'applique au prix de vente, coût du carbone compris (article 78 de la directive 2006/112/CE). À 100 €/tCO2eq, le ménage paie 120 € par tonne.
+- **Recettes** : la TVA encaissée sur ce surcoût est redistribuée avec le reste (revenu direct et subventions). Sans elle, la compensation des ménages serait incomplète. C'est le choix de la note de position de CCL France sur l'ETS 2.
+
+Tous les montants affichés et exportés incluent donc la TVA. Comme le facteur 1,2 s'applique aux coûts et aux recettes, il ne change pas quels groupes sont gagnants ou perdants.
+
+**Limites** :
+- Le taux de 20 % est appliqué aux deux périmètres. C'est une approximation pour « toutes les émissions », car certains produits, comme l'alimentation, ont un taux réduit.
+- La répercussion du prix du carbone sur les ménages est supposée intégrale.
+- Les montants dépassent ceux de la note de position : pour le transport et le logement, le simulateur utilise 3,9 tCO2 par ménage en moyenne, tirées des graphiques de Pottier et al. (2020). La note retient 2,14 tCO2 à l'horizon 2030. À 60 €/t, cela donne environ 282 € par an ici et 154 € dans la note, TVA comprise.
+
 ### Calculs
 
 #### 1. Taxe payée
 ```javascript
-Taxe[décile] = Empreinte_carbone[décile] × Prix_carbone
+Prix_TTC = Prix_carbone × (1 + 0.20)
+Taxe[décile] = Empreinte_carbone[décile] × Prix_TTC
 ```
 
 #### 2. Montant total collecté (Échelle Nationale)
 ```javascript
 Émissions_moyennes = Σ(Émissions[décile]) / 10
-Total_collecté = Émissions_moyennes × Prix_carbone × 30 000 000 ménages
+Total_collecté = Émissions_moyennes × Prix_TTC × 30 000 000 ménages
 ```
 *Note : Le calcul se base sur 30 millions de ménages français pour donner une estimation de l'enveloppe budgétaire nationale. De plus, il ne modélise que les recettes collectées auprès des particuliers, et non les recettes collectées auprès des entreprises ou du secteur tertiaire.*
 
@@ -97,9 +112,9 @@ Cette étape détermine comment le revenu direct est réparti entre les déciles
 Part_directe = Total_collecté × (Redistribution% / 100)
 ```
 
-**Exemple** : Si la taxe collecte au total **5,3 milliards d'€** (cas du scope restreint à 45€/t) et que 70% vont vers le revenu direct :
+**Exemple** : Si la taxe collecte au total **6,4 milliards d'€** TVA comprise (cas du scope restreint à 45€/t) et que 70% vont vers le revenu direct :
 ```
-Part_directe = 5,3 Mds€ × 0.70 = 3,71 Mds€ à redistribuer
+Part_directe = 6,4 Mds€ × 0.70 = 4,48 Mds€ à redistribuer
 ```
 
 ##### b) Calcul des poids avec bonus faibles revenus

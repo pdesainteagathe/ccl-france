@@ -28,6 +28,13 @@ document.addEventListener('DOMContentLoaded', () => {
         centre: [2.1, 2.0, 1.9, 2.7, 2.5, 2.2, 2.5, 2.5, 3.1, 3.0]
     };
 
+    // TVA sur le coût du carbone. Le prix du curseur est hors TVA ; la TVA est payée
+    // par les ménages puis redistribuée avec les recettes (note de position CCL ETS 2).
+    // Taux unique de 20 % sur les deux périmètres : approximation pour "toutes les
+    // émissions", où certains produits (alimentation) ont un taux réduit.
+    const VAT_RATE = 0.20;
+    const priceWithVat = (price) => price * (1 + VAT_RATE);
+
     // ===== SUBSIDIES CONFIGURATION =====
     // Canonical (French) names — sent to the spreadsheet so vote data stays
     // language-agnostic. Display names come from translations.js per locale.
@@ -73,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // 1. Calcul des métriques globales pour le bonus rural
         const avgOverallEmissions = currentBaseEmissions.reduce((a, b) => a + b, 0) / 10;
-        const avgOverallTax = avgOverallEmissions * state.carbonPrice;
+        const avgOverallTax = avgOverallEmissions * priceWithVat(state.carbonPrice);
         const targetRuralBonusPerHH = 0.5 * avgOverallTax; // +50% surprime cible
 
         // 2. Passage initial : Calcul des bases pour les 30 groupes avec populations variables par décile
@@ -95,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
             territories.forEach(t => {
                 const pop = dPop[t];
                 const emission = currentEmissionsByTerritory[t][d];
-                const tax = emission * state.carbonPrice;
+                const tax = emission * priceWithVat(state.carbonPrice);
 
                 groupResults.push({
                     decile: decileNum,
@@ -330,8 +337,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Calculer les émissions totales moyennes par ménage (moyenne des 10 déciles)
         const avgEmissionsPerHH = currentBaseEmissions.reduce((a, b) => a + b, 0) / 10;
 
-        // Calculer le montant total collecté à l'échelle nationale (30 millions de ménages en France)
-        const totalNationalCollected = avgEmissionsPerHH * state.carbonPrice * 30000000;
+        // Calculer le montant total collecté, TVA comprise, à l'échelle nationale (30 millions de ménages en France)
+        const totalNationalCollected = avgEmissionsPerHH * priceWithVat(state.carbonPrice) * 30000000;
 
         // Calculer la part de subventions (100 - redistributionPercent)
         const subsidyPercent = 100 - state.redistributionPercent;
@@ -734,8 +741,8 @@ document.addEventListener('DOMContentLoaded', () => {
         exportBtn.addEventListener('click', () => {
             const data = calculateData(state);
             const header = data.isTerritoryView ?
-                ["Décile", "Territoire", "Coût Taxe Carbone (€)", "Impact Net (€)"] :
-                ["Décile", "Coût Taxe Carbone (€)", "Impact Net (€)"];
+                ["Décile", "Territoire", "Coût Taxe Carbone TTC (€)", "Impact Net TTC (€)"] :
+                ["Décile", "Coût Taxe Carbone TTC (€)", "Impact Net TTC (€)"];
 
             const rows = [header];
 
@@ -758,7 +765,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const modalityLabels = { virement: 'Virement automatique', facture_electricite: "Remise sur facture d'électricité" };
             const paramsSheet = XLSX.utils.aoa_to_sheet([
                 ["Paramètre", "Valeur"],
-                ["Prix carbone (€/tCO2eq)", state.carbonPrice],
+                ["Prix carbone hors TVA (€/tCO2eq)", state.carbonPrice],
+                ["TVA appliquée (%)", Math.round(VAT_RATE * 100)],
                 ["Périmètre", state.restrictedScope ? "Transport routier et logement" : "Toutes émissions"],
                 ["Part revenu direct (%)", state.redistributionPercent],
                 ["Modalité de versement", state.redistributionPercent > 0 ? modalityLabels[state.redistributionModality] : "Sans objet"],
